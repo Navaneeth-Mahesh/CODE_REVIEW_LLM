@@ -1,13 +1,1 @@
-﻿
-{
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "https://codeclarity-api-fb2p.onrender.com/api/$1"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
-  ]
-}
+﻿{}
