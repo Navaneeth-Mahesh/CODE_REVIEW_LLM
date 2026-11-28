@@ -164,15 +164,15 @@ reports/
 *.rar
 *.7z
 
-# ==========================================
 # AI / ML MODEL FILES
-# ==========================================
 *.pt
 *.pth
 *.onnx
 *.safetensors
 *.gguf
-models/
+
+# Ignore model-weight directories, not Python source packages
+/models/
 checkpoints/
 
 # ==========================================
