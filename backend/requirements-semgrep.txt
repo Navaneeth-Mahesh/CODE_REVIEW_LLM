@@ -1,0 +1,3 @@
+# Optional. Install into its OWN virtual environment (it pins conflicting libraries),
+# then point SEMGREP_PATH in .env at that environment's semgrep executable.
+semgrep==1.187.0

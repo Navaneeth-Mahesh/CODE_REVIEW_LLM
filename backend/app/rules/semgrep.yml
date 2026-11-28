@@ -1,0 +1,118 @@
+# Local rules only: nothing is downloaded from the Semgrep registry.
+rules:
+  - id: python-flask-ssrf
+    languages: [python]
+    severity: WARNING
+    message: Request data flows into an outbound HTTP request (server-side request forgery).
+    metadata: {title: Possible server-side request forgery, fix: Validate the URL against an allow list., category: input}
+    mode: taint
+    pattern-sources:
+      - pattern: flask.request.$X
+      - pattern: request.args
+      - pattern: request.form
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.get($URL, ...)
+              - pattern: requests.post($URL, ...)
+              - pattern: httpx.get($URL, ...)
+              - pattern: urllib.request.urlopen($URL, ...)
+          - focus-metavariable: $URL
+  - id: python-path-traversal
+    languages: [python]
+    severity: ERROR
+    message: Request data is used to build a file path.
+    metadata: {title: Possible path traversal, fix: Resolve the path and confirm it stays inside an allowed directory., category: input}
+    mode: taint
+    pattern-sources:
+      - pattern: request.args
+      - pattern: request.form
+      - pattern: request.query_params
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($P, ...)
+              - pattern: flask.send_file($P, ...)
+              - pattern: send_file($P, ...)
+          - focus-metavariable: $P
+    pattern-sanitizers:
+      - pattern: werkzeug.utils.secure_filename(...)
+      - pattern: secure_filename(...)
+  - id: python-template-injection
+    languages: [python]
+    severity: ERROR
+    message: A template is rendered from a string built at runtime.
+    metadata: {title: Possible server-side template injection, fix: Use template files and pass values as variables., category: injection}
+    patterns:
+      - pattern: render_template_string($T, ...)
+      - pattern-not: render_template_string("...", ...)
+  - id: js-xss-response
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Request data is sent back in an HTML response without escaping.
+    metadata: {title: Possible reflected cross-site scripting, fix: Escape the value or respond with JSON., category: xss}
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.query
+      - pattern: $REQ.params
+      - pattern: $REQ.body
+    pattern-sinks:
+      - patterns:
+          - pattern: $RES.send($X)
+          - focus-metavariable: $X
+    pattern-sanitizers:
+      - pattern: escapeHtml(...)
+  - id: js-open-redirect
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Request data controls a redirect target.
+    metadata: {title: Possible open redirect, fix: Redirect only to known paths., category: input}
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.query
+      - pattern: $REQ.params
+      - pattern: $REQ.body
+    pattern-sinks:
+      - patterns:
+          - pattern: $RES.redirect($X)
+          - focus-metavariable: $X
+  - id: js-jwt-hardcoded-secret
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A JWT is signed or verified with a literal secret.
+    metadata: {title: Hardcoded JWT secret, fix: Load the key from the environment., category: authentication}
+    pattern-either:
+      - pattern: $JWT.sign($P, "...", ...)
+      - pattern: $JWT.verify($T, "...", ...)
+  - id: java-sql-concat
+    languages: [java]
+    severity: ERROR
+    message: SQL is concatenated with variables.
+    metadata: {title: Possible SQL injection, fix: Use PreparedStatement parameters., category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: $S.executeQuery("..." + $X)
+          - pattern: $S.executeUpdate("..." + $X)
+          - pattern: $S.execute("..." + $X)
+  - id: php-unsanitized-echo
+    languages: [php]
+    severity: ERROR
+    message: Request data is echoed without escaping.
+    metadata: {title: Possible cross-site scripting, fix: Use htmlspecialchars()., category: xss}
+    mode: taint
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+    pattern-sinks:
+      - pattern: echo ...;
+    pattern-sanitizers:
+      - pattern: htmlspecialchars(...)
+  - id: go-sql-sprintf
+    languages: [go]
+    severity: ERROR
+    message: SQL is built with fmt.Sprintf.
+    metadata: {title: Possible SQL injection, fix: Use query placeholders., category: injection}
+    pattern-either:
+      - pattern: $DB.Query(fmt.Sprintf(...), ...)
+      - pattern: $DB.Exec(fmt.Sprintf(...), ...)
+      - pattern: $DB.QueryRow(fmt.Sprintf(...), ...)
